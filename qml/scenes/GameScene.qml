@@ -7,49 +7,64 @@ import "../components"
 Scene {
     id: gameScene
 
-    readonly property int columns: 12
-    readonly property int rows: 16
     readonly property int cellSize: 24
 
-    Rectangle {
-        id: board
-
+    Item {
+        id: viewport
+        anchors.fill: parent
+        clip: true
         focus: true
+
         Component.onCompleted: forceActiveFocus()
         Keys.onLeftPressed: caterpillar.steer(-1, 0)
         Keys.onRightPressed: caterpillar.steer(1, 0)
         Keys.onUpPressed: caterpillar.steer(0, -1)
         Keys.onDownPressed: caterpillar.steer(0, 1)
-        anchors.centerIn: parent
-        width: gameScene.columns * gameScene.cellSize
-        height: gameScene.rows * gameScene.cellSize
 
-        Grid {
-            anchors.fill: parent
-            columns: gameScene.columns
+        readonly property int firstColumn: Math.floor(-world.x / gameScene.cellSize)
+        readonly property int firstRow: Math.floor(-world.y / gameScene.cellSize)
+        readonly property int visibleColumns: Math.ceil(width / gameScene.cellSize) + 1
+        readonly property int visibleRows: Math.ceil(height / gameScene.cellSize) + 1
+
+        Item {
+            id: world
 
             Repeater {
-                model: gameScene.columns * gameScene.rows
+                model: viewport.visibleColumns * viewport.visibleRows
 
                 delegate: Rectangle {
                     required property int index
 
+                    readonly property int column: viewport.firstColumn + index % viewport.visibleColumns
+                    readonly property int row: viewport.firstRow + Math.floor(index / viewport.visibleColumns)
+
+                    x: column * gameScene.cellSize
+                    y: row * gameScene.cellSize
                     width: gameScene.cellSize
                     height: gameScene.cellSize
-                    color: (index % gameScene.columns + Math.floor(index / gameScene.columns)) % 2 === 0
-                           ? "#233f31" : "#294736"
+                    color: (column + row) % 2 === 0 ? "#233f31" : "#294736"
                 }
+            }
+
+            Caterpillar {
+                id: caterpillar
+                cellSize: gameScene.cellSize
+                startHead: Qt.point(-1, 8)
+                startDirection: Qt.point(1, 0)
+            }
+
+            Item {
+                id: cameraTarget
+                x: caterpillar.headCenter.x
+                y: caterpillar.headCenter.y
             }
         }
 
-        Caterpillar {
-            id: caterpillar
-            anchors.fill: parent
-            cellSize: gameScene.cellSize
-            columns: gameScene.columns
-            rows: gameScene.rows
-            startHead: Qt.point(-1, 8)
-            startDirection: Qt.point(1, 0)
+        Camera {
+            gameWindowSize: Qt.point(viewport.width, viewport.height)
+            entityContainer: world
+            focusedObject: cameraTarget
+            mouseAreaEnabled: false
         }
     }
 }

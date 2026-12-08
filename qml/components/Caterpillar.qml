@@ -6,8 +6,6 @@ Item {
     id: caterpillar
 
     required property real cellSize
-    required property int columns
-    required property int rows
     required property point startHead
     required property point startDirection
 
@@ -20,8 +18,8 @@ Item {
     property var cells: startingCells()
     property var previousCells: cells
     property real progress: 0
+    readonly property point headCenter: cellCenter(previousCells[0], cells[0])
 
-    clip: true
     Component.onCompleted: advance()
 
     function startingCells() {
@@ -51,10 +49,11 @@ Item {
         stepAnimation.start()
     }
 
-    function wrappedCenter(from, to, span) {
-        const center = from + (to - from) * progress + 0.5
-        return (((center % span) + span) % span) * cellSize
+    function cellCenter(fromCell, toCell) {
+        return Qt.point((fromCell.x + (toCell.x - fromCell.x) * progress + 0.5) * cellSize,
+                        (fromCell.y + (toCell.y - fromCell.y) * progress + 0.5) * cellSize)
     }
+
 
     NumberAnimation {
         id: stepAnimation
@@ -69,40 +68,20 @@ Item {
     Repeater {
         model: caterpillar.initialLength
 
-        delegate: Item {
-            id: segment
+        delegate: Rectangle {
             required property int index
 
-            readonly property point fromCell: caterpillar.previousCells[index]
-            readonly property point toCell: caterpillar.cells[index]
-            readonly property real centerX: caterpillar.wrappedCenter(fromCell.x, toCell.x, caterpillar.columns)
-            readonly property real centerY: caterpillar.wrappedCenter(fromCell.y, toCell.y, caterpillar.rows)
-            readonly property real diameter: caterpillar.cellSize
-                                             * (index === 0 ? caterpillar.headScale : caterpillar.bodyScale)
+            readonly property point center: caterpillar.cellCenter(
+                                                caterpillar.previousCells[index],
+                                                caterpillar.cells[index])
 
+            x: center.x - width / 2
+            y: center.y - height / 2
             z: index === 0 ? 1 : 0
-
-            // Draw the part of a segment that wraps onto the opposite edge.
-            Repeater {
-                model: 4
-
-                delegate: Rectangle {
-                    required property int index
-
-                    readonly property real boardWidth: caterpillar.columns * caterpillar.cellSize
-                    readonly property real boardHeight: caterpillar.rows * caterpillar.cellSize
-                    readonly property real offsetX: segment.centerX < boardWidth / 2 ? boardWidth : -boardWidth
-                    readonly property real offsetY: segment.centerY < boardHeight / 2 ? boardHeight : -boardHeight
-
-                    x: segment.centerX - width / 2 + (index % 2 === 1 ? offsetX : 0)
-                    y: segment.centerY - height / 2 + (index >= 2 ? offsetY : 0)
-                    width: segment.diameter
-                    height: width
-                    radius: width / 2
-                    color: segment.index === 0 ? "#a3d66b" : "#6eaf53"
-                    visible: x < boardWidth && x + width > 0 && y < boardHeight && y + height > 0
-                }
-            }
+            width: caterpillar.cellSize * (index === 0 ? caterpillar.headScale : caterpillar.bodyScale)
+            height: width
+            radius: width / 2
+            color: index === 0 ? "#a3d66b" : "#6eaf53"
         }
     }
 }
