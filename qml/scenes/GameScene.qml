@@ -7,10 +7,29 @@ import "../components"
 Scene {
     id: gameScene
 
-    readonly property int cellSize: 24
+    property int levelNumber: 1
 
-    Item {
+    readonly property int cellSize: 24
+    readonly property bool validLevelNumber: levelNumber >= 1 && levelNumber <= 999
+    property bool splashFinished: false
+
+    onLevelNumberChanged: {
+        if (caterpillar)
+            caterpillar.stop()
+    }
+
+    function canEnterCell(cell) {
+        if (!level.containsCell(cell.x, cell.y))
+            return false
+
+        const center = Qt.point((cell.x + 0.5) * cellSize, (cell.y + 0.5) * cellSize)
+        const body = physicsWorld.bodyAt(center)
+        return !body || body.target.entityType !== "levelBlocker"
+    }
+
+    Rectangle {
         id: viewport
+        color: "#14251d"
         anchors.fill: parent
         clip: true
         focus: true
@@ -20,37 +39,39 @@ Scene {
         Keys.onRightPressed: caterpillar.steer(1, 0)
         Keys.onUpPressed: caterpillar.steer(0, -1)
         Keys.onDownPressed: caterpillar.steer(0, 1)
-
-        readonly property int firstColumn: Math.floor(-world.x / gameScene.cellSize)
-        readonly property int firstRow: Math.floor(-world.y / gameScene.cellSize)
-        readonly property int visibleColumns: Math.ceil(width / gameScene.cellSize) + 1
-        readonly property int visibleRows: Math.ceil(height / gameScene.cellSize) + 1
+        Keys.onPressed: event => {
+            if (event.key === Qt.Key_R && caterpillar.blocked) {
+                gameScene.restartLevel()
+                event.accepted = true
+            }
+        }
 
         Item {
             id: world
 
-            Repeater {
-                model: viewport.visibleColumns * viewport.visibleRows
+            PhysicsWorld {
+                id: physicsWorld
+                gravity: Qt.point(0, 0)
+                debugDrawVisible: false
+            }
 
-                delegate: Rectangle {
-                    required property int index
-
-                    readonly property int column: viewport.firstColumn + index % viewport.visibleColumns
-                    readonly property int row: viewport.firstRow + Math.floor(index / viewport.visibleColumns)
-
-                    x: column * gameScene.cellSize
-                    y: row * gameScene.cellSize
-                    width: gameScene.cellSize
-                    height: gameScene.cellSize
-                    color: (column + row) % 2 === 0 ? "#233f31" : "#294736"
-                }
+            Level {
+                id: level
+                layoutSource: gameScene.validLevelNumber
+                              ? Qt.resolvedUrl("../levels/Level" + String(gameScene.levelNumber).padStart(3, "0") + ".ui.qml")
+                              : ""
+                onLoaded: Qt.callLater(gameScene.restartLevel)
+                cellSize: gameScene.cellSize
+                visibleArea: Qt.rect(-world.x, -world.y, viewport.width, viewport.height)
             }
 
             Caterpillar {
                 id: caterpillar
+                visible: level.ready
                 cellSize: gameScene.cellSize
-                startHead: Qt.point(-1, 8)
-                startDirection: Qt.point(1, 0)
+                startHead: level.startHead
+                startDirection: level.startDirection
+                canEnterCell: gameScene.canEnterCell
             }
 
             Item {
@@ -66,5 +87,30 @@ Scene {
             focusedObject: cameraTarget
             mouseAreaEnabled: false
         }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.top
+            anchors.topMargin: 16
+            visible: level.loadFailed || !gameScene.validLevelNumber || (level.ready && caterpillar.blocked)
+            color: "white"
+            style: Text.Outline
+            styleColor: "#14251d"
+            text: level.loadFailed || !gameScene.validLevelNumber
+                  ? qsTr("Unable to load level %1").arg(gameScene.levelNumber)
+                  : qsTr("Press R to restart")
+        }
+    }
+
+    function startGame() {
+        splashFinished = true
+        Qt.callLater(restartLevel)
+    }
+
+    function restartLevel() {
+        if (!splashFinished || !level.ready)
+            return
+
+        viewport.forceActiveFocus()
+        caterpillar.restart()
     }
 }

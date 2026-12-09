@@ -13,6 +13,7 @@ GameWindow {
     //licenseKey: "<generate one from https://felgo.com/licenseKey>"
 
     activeScene: scene
+    onSplashScreenFinished: scene.startGame()
 
     // the size of the Window can be changed at runtime by pressing Ctrl (or Cmd on Mac) + the number keys 1-8
     // the content of the logical scene size (480x320 for landscape mode by default) gets scaled to the window size based on the scaleMode
@@ -20,6 +21,11 @@ GameWindow {
     // this resolution is for iPhone 4 & iPhone 4S
     screenWidth: 640
     screenHeight: 960
+
+    EntityManager {
+        id: entityManager
+        entityContainer: scene
+    }
 
     GameScene {
 

@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Felgo
 
 Item {
     id: caterpillar
@@ -8,19 +9,20 @@ Item {
     required property real cellSize
     required property point startHead
     required property point startDirection
+    required property var canEnterCell
 
     readonly property int initialLength: 3
     readonly property real headScale: 1.3
     readonly property real bodyScale: 1.2
+    readonly property real collisionRadius: cellSize * 0.45
 
     property point direction: startDirection
     property point queuedDirection: startDirection
     property var cells: startingCells()
     property var previousCells: cells
     property real progress: 0
+    property bool blocked: false
     readonly property point headCenter: cellCenter(previousCells[0], cells[0])
-
-    Component.onCompleted: advance()
 
     function startingCells() {
         const positions = []
@@ -36,11 +38,32 @@ Item {
             queuedDirection = Qt.point(columnStep, rowStep)
     }
 
+    function stop() {
+        stepAnimation.stop()
+    }
+
+    function restart() {
+        stop()
+        direction = startDirection
+        queuedDirection = startDirection
+        cells = startingCells()
+        previousCells = cells
+        progress = 0
+        blocked = false
+        advance()
+    }
+
     function advance() {
         const oldCells = cells
         const head = oldCells[0]
+        const nextHead = Qt.point(head.x + queuedDirection.x, head.y + queuedDirection.y)
+        if (!canEnterCell(nextHead)) {
+            blocked = true
+            return
+        }
+
         direction = queuedDirection
-        const nextCells = [Qt.point(head.x + direction.x, head.y + direction.y)]
+        const nextCells = [nextHead]
         for (let index = 1; index < oldCells.length; ++index)
             nextCells.push(oldCells[index - 1])
 
@@ -68,7 +91,7 @@ Item {
     Repeater {
         model: caterpillar.initialLength
 
-        delegate: Rectangle {
+        delegate: EntityBase {
             required property int index
 
             readonly property point center: caterpillar.cellCenter(
@@ -80,8 +103,19 @@ Item {
             z: index === 0 ? 1 : 0
             width: caterpillar.cellSize * (index === 0 ? caterpillar.headScale : caterpillar.bodyScale)
             height: width
-            radius: width / 2
-            color: index === 0 ? "#a3d66b" : "#6eaf53"
+            entityType: "caterpillarSegment"
+
+            Rectangle {
+                anchors.fill: parent
+                radius: width / 2
+                color: index === 0 ? "#a3d66b" : "#6eaf53"
+            }
+
+            CircleCollider {
+                anchors.centerIn: parent
+                radius: caterpillar.collisionRadius
+                collisionTestingOnlyMode: true
+            }
         }
     }
 }
