@@ -5,6 +5,7 @@ import "scenes"
 GameWindow {
     id: gameWindow
 
+
     // You get free licenseKeys from https://felgo.com/licenseKey
     // With a licenseKey you can:
     //  * Publish your games & apps for the app stores
@@ -30,6 +31,7 @@ GameWindow {
     GameScene {
 
         id: scene
+        levelNumbers: typeof availableLevelNumbers === "undefined" ? [] : availableLevelNumbers
 
         // the "logical size" - the scene content is auto-scaled to match the GameWindow size
         width: 320

@@ -1,10 +1,40 @@
 #include <QApplication>
 #include <FelgoApplication>
 
+#include <QDebug>
+#include <QDir>
+#include <QFileInfo>
 #include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QRegularExpression>
+#include <QVariantList>
 
 // Uncomment this line to add Felgo Hot Reload and use hot reloading with your custom C++ code
 //#include <FelgoHotReload>
+
+static QVariantList findLevelNumbers(const QUrl &mainQmlUrl)
+{
+    const QUrl levelsUrl = mainQmlUrl.resolved(QUrl(QStringLiteral("levels/")));
+    const QString levelsPath = levelsUrl.scheme() == QStringLiteral("qrc")
+        ? QStringLiteral(":") + levelsUrl.path()
+        : levelsUrl.toLocalFile();
+    const QDir levelsDirectory(levelsPath);
+    const QRegularExpression levelName(QStringLiteral("^Level([0-9]{3})[.]ui[.]qml$"));
+
+    QVariantList levelNumbers;
+    const auto files = levelsDirectory.entryList(QDir::Files, QDir::Name);
+    for (const QString &file : files) {
+        const auto match = levelName.match(file);
+        if (match.hasMatch()) {
+            const int levelNumber = match.captured(1).toInt();
+            if (levelNumber > 0)
+                levelNumbers.append(levelNumber);
+        }
+    }
+    if (levelNumbers.isEmpty())
+        qWarning() << "No numbered levels found in" << levelsDirectory.absolutePath();
+    return levelNumbers;
+}
 
 int main(int argc, char *argv[])
 {
@@ -32,7 +62,13 @@ int main(int argc, char *argv[])
     // also see the CMakeLists.txt file for more details
     //felgo.setMainQmlFileName(QStringLiteral("qrc:/qml/Main.qml"));
 
-    engine.load(QUrl(felgo.mainQmlFileName()));
+    const QString mainQmlFile = felgo.mainQmlFileName();
+    const QUrl mainQmlUrl = mainQmlFile.startsWith(QStringLiteral("qrc:"))
+            || mainQmlFile.startsWith(QStringLiteral("file:"))
+        ? QUrl(mainQmlFile)
+        : QUrl::fromLocalFile(QFileInfo(mainQmlFile).absoluteFilePath());
+    engine.rootContext()->setContextProperty(QStringLiteral("availableLevelNumbers"), findLevelNumbers(mainQmlUrl));
+    engine.load(mainQmlUrl);
 
     // to start your project with Felgo Hot Reload, comment (remove) the lines "felgo.setMainQmlFileName ..." & "engine.load ...",
     // and uncomment the line below
