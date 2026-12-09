@@ -11,6 +11,9 @@ Item {
 
     signal loaded()
 
+    property var apples: []
+    readonly property int applesRemaining: apples.length
+
     readonly property Item layout: layoutLoader.item
     readonly property bool ready: !!(layout && layout.map && layout.floorAreas
                                       && layout.blockers && layout.spawnMarker && layout.backdrop)
@@ -27,6 +30,32 @@ Item {
     readonly property int startQuarterTurn: ready ? Math.round(layout.spawnMarker.rotation / 90) : 0
     readonly property point startDirection: Qt.point(Math.round(Math.cos(startQuarterTurn * Math.PI / 2)),
                                                      Math.round(Math.sin(startQuarterTurn * Math.PI / 2)))
+
+    function resetApples() {
+        apples = ready && layout.food ? Array.from(layout.food.children) : []
+        for (const apple of apples)
+            apple.visible = true
+    }
+
+    function appleIndexAt(cell) {
+        return apples.findIndex(apple =>
+            Math.floor((layout.food.x + apple.x + apple.width / 2) / cellSize) === cell.x
+            && Math.floor((layout.food.y + apple.y + apple.height / 2) / cellSize) === cell.y)
+    }
+
+    function hasApple(cell) {
+        return appleIndexAt(cell) !== -1
+    }
+
+    function collectApple(cell) {
+        const index = appleIndexAt(cell)
+        if (index < 0)
+            return false
+
+        apples[index].visible = false
+        apples = apples.filter((apple, appleIndex) => appleIndex !== index)
+        return true
+    }
 
     function containsCell(column, row) {
         if (!ready)

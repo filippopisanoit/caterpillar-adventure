@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtMultimedia
 import Felgo
 import "../components"
 
@@ -12,10 +13,18 @@ Scene {
     readonly property int cellSize: 24
     readonly property bool validLevelNumber: levelNumber >= 1 && levelNumber <= 999
     property bool splashFinished: false
+    property bool levelCompleted: false
 
     onLevelNumberChanged: {
         if (caterpillar)
             caterpillar.stop()
+    }
+
+    SoundEffect {
+        id: biteSound
+
+        source: Qt.resolvedUrl("../../assets/apple-bite.wav")
+        volume: 0.6
     }
 
     function canEnterCell(cell) {
@@ -40,7 +49,7 @@ Scene {
         Keys.onUpPressed: caterpillar.steer(0, -1)
         Keys.onDownPressed: caterpillar.steer(0, 1)
         Keys.onPressed: event => {
-            if (event.key === Qt.Key_R && caterpillar.blocked) {
+            if (event.key === Qt.Key_R && (caterpillar.blocked || gameScene.levelCompleted)) {
                 gameScene.restartLevel()
                 event.accepted = true
             }
@@ -72,6 +81,17 @@ Scene {
                 startHead: level.startHead
                 startDirection: level.startDirection
                 canEnterCell: gameScene.canEnterCell
+                hasApple: level.hasApple
+                movementEnabled: level.ready && !gameScene.levelCompleted
+                z: 1
+
+                onArrived: cell => {
+                    if (level.collectApple(cell)) {
+                        biteSound.play()
+                        caterpillar.grow()
+                        gameScene.levelCompleted = level.applesRemaining === 0
+                    }
+                }
             }
 
             Item {
@@ -91,13 +111,14 @@ Scene {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
             anchors.topMargin: 16
-            visible: level.loadFailed || !gameScene.validLevelNumber || (level.ready && caterpillar.blocked)
+            visible: level.loadFailed || !gameScene.validLevelNumber || (level.ready && (caterpillar.blocked || gameScene.levelCompleted))
             color: "white"
             style: Text.Outline
             styleColor: "#14251d"
             text: level.loadFailed || !gameScene.validLevelNumber
                   ? qsTr("Unable to load level %1").arg(gameScene.levelNumber)
-                  : qsTr("Press R to restart")
+                  : (gameScene.levelCompleted ? qsTr("Level complete! Press R to replay")
+                                              : qsTr("Press R to restart"))
         }
     }
 
@@ -110,6 +131,8 @@ Scene {
         if (!splashFinished || !level.ready)
             return
 
+        level.resetApples()
+        levelCompleted = false
         viewport.forceActiveFocus()
         caterpillar.restart()
     }

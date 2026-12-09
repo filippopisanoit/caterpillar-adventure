@@ -1,4 +1,5 @@
 import QtQuick
+import "../components"
 
 Item {
     width: 624
@@ -8,6 +9,7 @@ Item {
     property alias map: map
     property alias floorAreas: floorAreas
     property alias blockers: blockers
+    property alias food: food
     property alias spawnMarker: spawnMarker
 
     Rectangle {
@@ -139,6 +141,71 @@ Item {
                 height: 24
                 radius: 4
                 color: "#b58458"
+            }
+
+            Rectangle {
+                id: horizontalObstacle1
+                x: 96
+                y: 384
+                width: 120
+                height: 24
+                color: "#b58458"
+                radius: 4
+            }
+
+            Rectangle {
+                id: verticalObstacle1
+                x: 24
+                y: 336
+                width: 24
+                height: 96
+                color: "#b58458"
+                radius: 4
+            }
+        }
+
+        Item {
+            id: food
+            anchors.fill: parent
+
+            Apple {
+                x: 120
+                y: 96
+            }
+
+            Apple {
+                x: 336
+                y: 264
+            }
+
+            Apple {
+                x: 480
+                y: 360
+            }
+
+            Apple {
+                x: 216
+                y: 312
+            }
+
+            Apple {
+                x: 336
+                y: 24
+            }
+
+            Apple {
+                x: 480
+                y: 96
+            }
+
+            Apple {
+                x: 24
+                y: 264
+            }
+
+            Apple {
+                x: 120
+                y: 432
             }
         }
 
